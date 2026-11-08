@@ -986,7 +986,7 @@
         </div>
     </div>
 
-    <!-- ADMIN PANEL MODAL WITH SEARCH BOX -->
+    <!-- ADMIN PANEL MODAL WITH SOLD OUT QUICK LIST -->
     <div class="modal" id="adminPanelModal">
         <div class="modal-content">
             <div class="modal-header">
@@ -995,12 +995,18 @@
             </div>
             <p style="font-size: 12px; color: #666; margin-bottom: 8px;">Toggle items to Sold Out or update prices instantly:</p>
             
+            <!-- CURRENTLY SOLD OUT ITEMS QUICK SECTION -->
+            <div id="soldOutQuickSection" style="background: #fff5f5; border: 1.5px dashed #d32f2f; border-radius: 8px; padding: 10px; margin-bottom: 12px;">
+                <h4 style="font-size: 12.5px; color: #d32f2f; margin-bottom: 6px; font-weight: bold;">🔴 Currently Sold Out Items:</h4>
+                <div id="soldOutQuickList" style="max-height: 120px; overflow-y: auto; font-size: 12px;"></div>
+            </div>
+
             <div style="margin-bottom: 12px; position: relative;">
                 <input type="text" id="adminSearchInput" class="form-control" placeholder="🔍 Search item name or ID / ابحث عن اسم أو رقم ഐറ്റം" oninput="renderAdminItemsList()" style="padding-left: 32px;">
                 <span style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: #888;">🔍</span>
             </div>
 
-            <div id="adminItemsList" style="max-height: 350px; overflow-y: auto;"></div>
+            <div id="adminItemsList" style="max-height: 250px; overflow-y: auto;"></div>
         </div>
     </div>
 
@@ -1178,10 +1184,33 @@
 
         function renderAdminItemsList() {
             const listContainer = document.getElementById('adminItemsList');
-            if (!listContainer) return;
+            const soldOutQuickList = document.getElementById('soldOutQuickList');
+            if (!listContainer || !soldOutQuickList) return;
+
             listContainer.innerHTML = '';
+            soldOutQuickList.innerHTML = '';
+
             const soldOutMap = window.soldOutItemsMap || {};
             const searchQuery = document.getElementById('adminSearchInput') ? document.getElementById('adminSearchInput').value.trim().toLowerCase() : '';
+
+            // Populate Currently Sold Out Items Quick List
+            const soldOutIds = Object.keys(soldOutMap).filter(id => soldOutMap[id] === true);
+            if (soldOutIds.length === 0) {
+                soldOutQuickList.innerHTML = `<div style="color:#666; font-style:italic;">No items currently sold out</div>`;
+            } else {
+                soldOutIds.forEach(id => {
+                    const item = menuData.find(i => i.id == id);
+                    if (item) {
+                        const displayName = item.name || `${item.nameEn} - ${item.nameAr}`;
+                        soldOutQuickList.innerHTML += `
+                            <div style="display:flex; justify-content:space-between; align-items:center; background:#fff; padding:4px 8px; margin-bottom:4px; border-radius:4px; border:1px solid #ffcdd2;">
+                                <span><b>${displayName}</b> (ID: ${item.id})</span>
+                                <button onclick="window.firebaseUpdateSoldOut(${item.id}, false)" style="background:#2ea44f; color:white; border:none; padding:2px 6px; border-radius:4px; font-weight:bold; cursor:pointer; font-size:10px;">Make Available</button>
+                            </div>
+                        `;
+                    }
+                });
+            }
 
             const filteredItems = menuData.filter(item => {
                 const displayName = (item.name || `${item.nameEn} - ${item.nameAr}`).toLowerCase();
@@ -1644,8 +1673,6 @@
         function checkDeliveryMin() {
             let foodTotal = 0;
             Object.values(cart).forEach(item => { 
-                // ജ്യൂസുകൾ ഫുഡ് ഐറ്റം ആയി കണക്കാക്കാൻ വേണ്ടി isDrink എന്ന ഫ്ലാഗ് മാറ്റിയത് വഴി, 
-                // ഇവിടെ പെപ്സിയും കിൻസയും (isDrink: true ഉള്ളവ) മാത്രം മിനിമം തുക കണക്കാക്കുമ്പോൾ ഒഴിവാക്കപ്പെടും.
                 if (!item.isDrink) foodTotal += (item.qty * item.price); 
             });
             const alertBox = document.getElementById('minAlert');
@@ -1732,6 +1759,7 @@
             const isClosed = !(currentTimeInMinutes >= openTimeInMinutes || currentTimeInMinutes < closeTimeInMinutes);
 
             if (isClosed && !hasShownClosedPopup) {
+                buttonClicked = true;
                 document.getElementById('closedPopupModal').style.display = 'flex';
                 hasShownClosedPopup = true;
             }
